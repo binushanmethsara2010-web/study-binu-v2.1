@@ -1,0 +1,57 @@
+name: Build Android APK
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Prepare web files
+        run: |
+          mkdir -p www
+          if [ ! -f www/index.html ]; then cp index.html www/index.html; fi
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Create Android project
+        run: npx cap add android
+
+      - name: Apply Binu Tracker icon
+        run: |
+          ICON=icon-1024.png
+          if [ -f icons/icon-1024.png ]; then ICON=icons/icon-1024.png; fi
+          for s in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
+            d=${s%%:*}; n=${s##*:}
+            for f in ic_launcher ic_launcher_round; do
+              convert "$ICON" -resize ${n}x${n} android/app/src/main/res/mipmap-$d/$f.png
+            done
+          done
+          rm -rf android/app/src/main/res/mipmap-anydpi-v26
+
+      - name: Sync web files
+        run: npx cap sync android
+
+      - name: Build debug APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: binu-tracker-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
