@@ -32,14 +32,17 @@ jobs:
 
       - name: Apply Binu Tracker icon
         run: |
-          ICON=icon-1024.png
-          if [ -f icons/icon-1024.png ]; then ICON=icons/icon-1024.png; fi
-          for s in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
-            d=${s%%:*}; n=${s##*:}
-            for f in ic_launcher ic_launcher_round; do
-              convert "$ICON" -resize ${n}x${n} android/app/src/main/res/mipmap-$d/$f.png
-            done
-          done
+          pip install pillow -q
+          python3 - <<'EOF'
+          import os
+          from PIL import Image
+          src = 'icons/icon-1024.png' if os.path.exists('icons/icon-1024.png') else 'icon-1024.png'
+          im = Image.open(src).convert('RGBA')
+          sizes = {'mdpi':48,'hdpi':72,'xhdpi':96,'xxhdpi':144,'xxxhdpi':192}
+          for d, n in sizes.items():
+              for f in ('ic_launcher','ic_launcher_round'):
+                  im.resize((n, n), Image.LANCZOS).save(f'android/app/src/main/res/mipmap-{d}/{f}.png')
+          EOF
           rm -rf android/app/src/main/res/mipmap-anydpi-v26
 
       - name: Sync web files
