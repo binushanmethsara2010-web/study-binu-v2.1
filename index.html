@@ -50,9 +50,11 @@ textarea{background:#0b0c1b;border:1px solid var(--line);color:var(--tx);border-
 </style></head><body>
 <svg width="0" height="0" style="position:absolute"><defs><linearGradient id="bg1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#03305a"/><stop offset="1" stop-color="#00152b"/></linearGradient><linearGradient id="bf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7fd6ff"/><stop offset="1" stop-color="#1f8fff"/></linearGradient></defs><symbol id="bi" viewBox="0 0 1024 1024"><rect width="1024" height="1024" rx="230" fill="url(#bg1)"/><rect x="26" y="26" width="972" height="972" rx="206" fill="none" stroke="#31a8ff" stroke-opacity=".4" stroke-width="12"/><path fill-rule="evenodd" fill="url(#bf)" stroke="url(#bf)" stroke-width="14" stroke-linejoin="round" d="M310 240H560C690 240 760 305 760 395C760 455 730 495 685 515C745 535 790 580 790 650C790 740 715 784 585 784H310ZM430 335V470H550C595 470 625 450 625 402C625 356 595 335 550 335ZM430 560V690H565C615 690 650 668 650 625C650 582 615 560 565 560Z"/></symbol></svg><div id="auth"></div><nav id="nav"></nav><main id="app"></main>
 <script>
+/* ===== LEADERBOARD SETTINGS: paste your Firebase project values (see LEADERBOARD-SETUP.md) ===== */
+const LB={pid:'binu-tracker',key:'AIzaSyCY2PJqlzoBRmVxisrQfkwSZyUJlZ0TCXk'};
 const AK='binu_accounts_v1',SK='binu_session_v1';let K='',user=null;
-const def=()=>({subjects:[{id:'s1',name:'Maths',color:'#8b5cf6'},{id:'s2',name:'Physics',color:'#38bdf8'},{id:'s3',name:'Chemistry',color:'#34d399'}],sessions:[],plans:[],cfg:{focus:25,short:5,long:15},run:null,f:{mode:'focus',left:1500,end:null,subj:'s1'},name:'Student',profile:{name:'',nick:'',bd:'',gender:'',school:'',stream:'',exam:'',year:'',edate:'',wgoal:'',city:'',phone:'',goal:'',bio:'',photo:''}});
-function load(){try{const d=JSON.parse(localStorage.getItem(K));if(d&&d.subjects){d.profile=Object.assign(def().profile,d.profile||{});return d}}catch(e){}return def()}
+const def=()=>({subjects:[{id:'s1',name:'Maths',color:'#8b5cf6'},{id:'s2',name:'Physics',color:'#38bdf8'},{id:'s3',name:'Chemistry',color:'#34d399'}],sessions:[],plans:[],cfg:{focus:25,short:5,long:15},run:null,f:{mode:'focus',left:1500,end:null,subj:'s1'},name:'Student',lb:{done:{},g:0,s:0,b:0},profile:{name:'',nick:'',bd:'',gender:'',school:'',stream:'',exam:'',year:'',edate:'',wgoal:'',city:'',phone:'',goal:'',bio:'',photo:''}});
+function load(){try{const d=JSON.parse(localStorage.getItem(K));if(d&&d.subjects){d.lb=Object.assign({done:{},g:0,s:0,b:0},d.lb||{});d.profile=Object.assign(def().profile,d.profile||{});return d}}catch(e){}return def()}
 function save(){if(!K)return;try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}}
 let S=def(),page='dash',wk=0,ctab=null;
 const $=s=>document.querySelector(s),uid=()=>Math.random().toString(36).slice(2,9);
@@ -70,23 +72,24 @@ function weekStart(){const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate(
 function weekMin(){const a=weekStart();return S.sessions.filter(x=>x.t>=a&&x.t<a+6048e5).reduce((s,x)=>s+x.d,0)}
 const displayName=()=>(S.profile&&(S.profile.nick||S.profile.name))||S.name;
 function age(b){if(!b)return'';const d=new Date(b),n=new Date();let a=n.getFullYear()-d.getFullYear();if(n<new Date(n.getFullYear(),d.getMonth(),d.getDate()))a--;return a>=0&&a<120?a:''}
-function addSession(s,d,y,n,t){if(d<1)return;S.sessions.push({id:uid(),s,t:t||Date.now(),d:Math.round(d),y,n:n||''});save()}
+function addSession(s,d,y,n,t){if(d<1)return;S.sessions.push({id:uid(),s,t:t||Date.now(),d:Math.round(d),y,n:n||''});save();lbSoon()}
 function beep(){try{const a=new (window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();o.connect(g);g.connect(a.destination);o.frequency.value=880;g.gain.setValueAtTime(.2,a.currentTime);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+1.2);o.start();o.stop(a.currentTime+1.2)}catch(e){}}
 const modeSec=m=>S.cfg[m]*60;
 const MN={focus:'Focus',short:'Short Break',long:'Long Break'};
 function fLeft(){return S.f.end?Math.max(0,Math.round((S.f.end-Date.now())/1000)):S.f.left}
 function setMode(m){S.f={...S.f,mode:m,left:modeSec(m),end:null};save();render()}
 function fDone(){beep();if(S.f.mode==='focus'){addSession(S.f.subj,modeSec('focus'),'auto','Pomodoro');S.f.cnt=(S.f.cnt||0)+1;const nx=S.f.cnt%4==0?'long':'short';S.f={...S.f,mode:nx,left:modeSec(nx),end:null}}else{S.f={...S.f,mode:'focus',left:modeSec('focus'),end:null}}save();render()}
-const NAV=[['dash','🏠 Dashboard'],['focus','⏱ Focus Timer (auto)'],['subj','🕒 Subject Timers'],['manual','✍ Manual Entry'],['plan','📅 Planner'],['stats','📊 Weekly Analytics'],['all','🌐 All-Time Activity'],['prof','👤 Profile'],['sess','🗂 Sessions & Backup']];
+const NAV=[['dash','🏠 Dashboard'],['focus','⏱ Focus Timer (auto)'],['subj','🕒 Subject Timers'],['manual','✍ Manual Entry'],['plan','📅 Planner'],['stats','📊 Weekly Analytics'],['all','🌐 All-Time Activity'],['lead','🏆 Leaderboard'],['prof','👤 Profile'],['sess','🗂 Sessions & Backup']];
 function render(){
 $('#nav').innerHTML='<div class="logo" style="display:flex;align-items:center;gap:10px"><svg viewBox="0 0 1024 1024" width="34" height="34"><use href="#bi"/></svg><div>Binu<span>Tracker</span></div></div>'+NAV.map(n=>`<button class="${page===n[0]?'on':''}" data-a="go" data-v="${n[0]}">${n[1]}</button>`).join('')+`<button data-a="logout" style="margin-top:auto;color:#f87171">⎋ Sign out<br><small class="mu">${esc(user?user.email:'')}</small></button>`;
-$('#app').innerHTML=({dash,focus,subj,manual,plan,stats,all:alltime,prof:profile,sess})[page]();tick()}
+$('#app').innerHTML=({dash,focus,subj,manual,plan,stats,all:alltime,lead,prof:profile,sess})[page]();tick()}
 function opts(sel){return S.subjects.map(x=>`<option value="${x.id}" ${x.id===sel?'selected':''}>${esc(x.name)}</option>`).join('')}
 function dash(){const h=new Date().getHours(),g=h<12?'Good morning':h<18?'Good afternoon':'Good evening',L=lvl(),tdy=dayTot()[dk(Date.now())]||0;
 const days=[...Array(7)].map((_,i)=>{const d=new Date(weekStart());d.setDate(d.getDate()+i);return[d,dayTot()[dk(d)]||0]}),mx=Math.max(1,...days.map(x=>x[1]));
 const pend=S.plans.filter(p=>p.date===dk(Date.now())&&!p.done);
 return `<div class="hero"><div><small>${g.toUpperCase()}</small><h1>${esc(displayName())}</h1><div class="chips"><div class="chip">LEVEL<b>Lv ${L}</b></div><div class="chip">STREAK<b>${streak()}d</b></div><div class="chip">THIS WEEK<b>${hm(weekMin())}</b></div><div class="chip">TOTAL XP<b>${xp()}</b></div></div></div><div class="row"><button class="b g" data-a="go" data-v="focus">▶ Start Studying</button><button class="b o" data-a="go" data-v="plan">Schedule</button></div></div>
 <div class="grid"><div class="card stat s1"><b>${S.sessions.length}</b><span>Sessions</span></div><div class="card stat s2"><b>${hm(weekMin())}</b><span>Weekly study time</span></div><div class="card stat s3"><b>${streak()}d</b><span>Streak · best ${best()}d</span></div><div class="card stat s4"><b>${hm(tdy)}</b><span>Today</span></div></div>
+<div class="card row" style="margin-bottom:14px;justify-content:space-around;text-align:center"><div><div style="font-size:30px">🥇</div><b>${S.lb.g}</b></div><div><div style="font-size:30px">🥈</div><b>${S.lb.s}</b></div><div><div style="font-size:30px">🥉</div><b>${S.lb.b}</b></div><div class="mu" style="align-self:center">Weekly leaderboard medals</div></div>
 <div class="card" style="margin-bottom:14px"><b>Level ${L}</b> <span class="mu">· ${xp()%100}/100 XP to Lv ${L+1}</span><div class="pb"><i style="width:${xp()%100}%;background:#a78bfa"></i></div></div>
 <div class="grid" style="grid-template-columns:2fr 1fr"><div class="card"><b>This week</b><br><br><div class="bars">${days.map(([d,v])=>`<div><i style="height:${v/mx*110}px"></i>${'SMTWTFS'[d.getDay()]}</div>`).join('')}</div></div>
 <div class="card"><b>Today's plan</b>${pend.length?pend.map(p=>`<div class="pl">${esc(p.title)} <span class="mu">${p.min}m</span></div>`).join(''):'<div class="empty">Nothing planned yet.</div>'}</div></div>`}
@@ -151,6 +154,32 @@ return `<h1>My Profile</h1><p class="sub">Your personal details — stored only 
 <label class="mu">About me<br><textarea id="pf_bio" rows="3" style="width:100%">${esc(p.bio||'')}</textarea></label>
 ${wg?`<p class="mu" style="margin-bottom:0">Weekly goal: ${hm(weekMin())} of ${wg}h</p><div class="pb"><i style="width:${Math.min(100,wh/wg*100)}%;background:#10b981"></i></div>`:''}
 <div class="row" style="margin-top:12px"><button class="b g" data-a="saveprof">Save profile</button></div></div>`}
+/* ===== Leaderboard (online only for this page; everything else stays offline) ===== */
+const LBD={c:{},err:'',busy:false,v:0};
+const lbOn=()=>!!(LB.pid&&LB.key),LBU=()=>`https://firestore.googleapis.com/v1/projects/${LB.pid}/databases/(default)/documents/weeks`;
+const wkId=w=>dk(new Date(w));
+function wkScore(w){const W=S.sessions.filter(x=>x.t>=w&&x.t<w+6048e5),days={};let t=0;W.forEach(x=>{t+=x.d;days[dk(x.t)]=(days[dk(x.t)]||0)+x.d});const m=Math.floor(t/60);return{min:m,pts:m+10*Object.values(days).filter(v=>v>=1800).length}}
+async function lbPush(w){const r=wkScore(w);if(!r.min)return;const f={name:{stringValue:displayName()},min:{integerValue:String(r.min)},pts:{integerValue:String(r.pts)},t:{integerValue:String(Date.now())}};
+const res=await fetch(`${LBU()}/${wkId(w)}/users/${user.id}?key=${LB.key}&`+['name','min','pts','t'].map(k=>'updateMask.fieldPaths='+k).join('&'),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({fields:f})});if(!res.ok)throw new Error('push '+res.status)}
+async function lbGet(w){const res=await fetch(`${LBU()}/${wkId(w)}/users?pageSize=300&key=${LB.key}`);if(!res.ok)throw new Error('load '+res.status);const j=await res.json(),n=x=>+(x&&x.integerValue||0);
+return(j.documents||[]).map(d=>{const f=d.fields||{};return{id:d.name.split('/').pop(),name:(f.name&&f.name.stringValue)||'Student',min:n(f.min),pts:n(f.pts),t:n(f.t)}}).sort((a,b)=>b.pts-a.pts||b.min-a.min||(a.id<b.id?-1:1))}
+let lbT;function lbSoon(){if(!lbOn()||!user)return;clearTimeout(lbT);lbT=setTimeout(async()=>{try{const w=weekStart();await lbPush(w);if(Date.now()<w+864e5)await lbPush(w-6048e5)}catch(e){}},3000)}
+async function lbAward(){if(!lbOn()||!user||!navigator.onLine)return;const w0=weekStart();let ch=false;
+for(let i=1;i<=4;i++){const w=w0-i*6048e5,id=wkId(w);if(Date.now()<w+8*864e5||S.lb.done[id]!==undefined)continue;
+try{const rows=await lbGet(w),k=rows.findIndex(r=>r.id===user.id),mk=k>=0&&k<3&&rows[k].pts>0?k+1:0;S.lb.done[id]=mk;if(mk)S.lb[['','g','s','b'][mk]]++;ch=true}catch(e){break}}
+if(ch){save();render()}}
+async function lbLoad(){if(LBD.busy)return;LBD.busy=true;const w=weekStart()-LBD.v*6048e5;
+try{if(LBD.v===0){await lbPush(w)}rowsFix(await lbGet(w),w)}catch(e){LBD.err='Could not reach the leaderboard. Check your internet and tap Refresh.'}
+LBD.busy=false;if(page==='lead')render()}
+function rowsFix(r,w){LBD.c[wkId(w)]=r}
+function lead(){const w=weekStart()-LBD.v*6048e5,id=wkId(w),rows=LBD.c[id],f=t=>new Date(t).toLocaleDateString(undefined,{month:'short',day:'numeric'});
+if(!lbOn())return`<h1>Leaderboard</h1><div class="card"><b>Leaderboard not set up yet</b><p class="mu">The leaderboard needs a free online database so every user can see the same scores. Follow LEADERBOARD-SETUP.md, paste your Firebase project ID and API key into the <code>LB</code> line at the top of www/index.html, then rebuild the app.</p></div>`;
+if(!rows&&!LBD.busy&&!LBD.err)lbLoad();
+const me=user&&user.id,medal=['🥇','🥈','🥉'];
+return`<h1>Leaderboard</h1><p class="sub">${f(w)} – ${f(w+6*864e5)} · Monday to Sunday · ${LBD.v?'final results':'live'}</p>
+<div class="row" style="margin-bottom:12px"><button class="b ${LBD.v?'o':''}" data-a="lbv" data-v="0">This week</button><button class="b ${LBD.v?'':'o'}" data-a="lbv" data-v="1">Last week</button><button class="b o" data-a="lbref">⟳ Refresh</button></div>
+<div class="card">${LBD.err?`<p style="color:#f87171">${LBD.err}</p>`:!rows?'<p class="mu">Loading…</p>':!rows.length?'<p class="mu">No scores yet this week. Start studying!</p>':rows.map((r,i)=>`<div class="row" style="padding:10px 6px;border-radius:10px;${r.id===me?'background:#a78bfa22;':''}"><div style="width:38px;font-size:${i<3?26:16}px;text-align:center">${i<3?medal[i]:i+1}</div><div style="flex:1"><b>${esc(r.name)}${r.id===me?' (you)':''}</b><div class="mu" style="font-size:12px">${hm(r.min*60)} studied</div></div><b>${r.pts} pts</b></div>`).join('')}</div>
+<p class="mu" style="font-size:12px">Points = 1 per minute studied + 10 for every day with 30+ minutes. Medals (🥇🥈🥉) are awarded for the top 3 once a week is final, on Tuesday. Your scores upload when you open the app online.</p>`}
 function sess(){const l=[...S.sessions].sort((a,b)=>b.t-a.t).slice(0,200);
 return `<h1>Sessions & Backup</h1><p class="sub">All data is stored in this browser on your device — no internet needed.</p>
 <div class="card row" style="margin-bottom:14px"><button class="b" data-a="exp">⬇ Export backup</button><label class="b o">⬆ Import backup<input type="file" accept=".json" id="imp" style="display:none"></label><button class="b r" data-a="wipe">Reset all data</button></div>
@@ -180,6 +209,8 @@ else if(a==='dels')S.sessions=S.sessions.filter(x=>x.id!==v);
 else if(a==='logout'){save();try{localStorage.removeItem(SK)}catch(e){}K='';user=null;S=def();document.body.classList.remove('in');showAuth('in');return}
 else if(a==='saveprof'){saveProf();return}
 else if(a==='rmphoto'){collect();S.profile.photo=''}
+else if(a==='lbref'){LBD.c={};LBD.err=''}
+else if(a==='lbv'){LBD.v=+v}
 else if(a==='exp'){expo();return}
 else if(a==='wipe'){if(!confirm('Delete ALL data?'))return;{const p=S.profile;S=def();S.profile=p}}
 save();render()});
@@ -211,7 +242,7 @@ if(m==='up'){const nm=$('#an').value.trim();if(!nm)return er('Enter your name');
 const salt=uid()+uid(),a={id:uid()+uid(),name:nm,email:em,salt,h:await hash(pw,salt)};A.push(a);try{localStorage.setItem(AK,JSON.stringify(A))}catch(x){return er('Storage unavailable')}enter(a)}
 else{const a=A.find(x=>x.email===em);if(!a||a.h!==await hash(pw,a.salt))return er('Wrong email or password');enter(a)}});
 $('#auth').addEventListener('keydown',e=>{if(e.key==='Enter'){const g=$('#auth [data-x=go]');if(g)g.click()}});
-function enter(a){K='binu_data_'+a.id;user=a;S=load();S.profile.name=S.profile.name||a.name;S.name=displayName();try{localStorage.setItem(SK,a.id)}catch(e){}document.body.classList.add('in');page='dash';save();render()}
+function enter(a){K='binu_data_'+a.id;user=a;S=load();S.profile.name=S.profile.name||a.name;S.name=displayName();try{localStorage.setItem(SK,a.id)}catch(e){}document.body.classList.add('in');page='dash';save();render();lbSoon();setTimeout(lbAward,2500)}
 function boot(){let id=null;try{id=localStorage.getItem(SK)}catch(e){}const a=getA().find(x=>x.id===id);if(a)enter(a);else showAuth()}
 boot();
 </script></body></html>
